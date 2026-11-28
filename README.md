@@ -9,14 +9,18 @@
     <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0067C0?style=flat&logo=windows11&logoColor=white" alt="Windows 10 / 11" />
     <img src="https://img.shields.io/badge/License-MIT-6D28D9?style=flat" alt="MIT License" />
   </p>
-  <p>
-    <a href="https://github.com/owergungor/Notiglow/releases/tag/v5.1">
-      <img src="https://img.shields.io/badge/Download-NotiGlow%20v5.1-06B6D4?style=for-the-badge&logo=github&logoColor=white" alt="Download NotiGlow v5.1" height="36" />
-    </a>
-    <a href="https://owergungor.github.io/Notiglow/">
-      <img src="https://img.shields.io/badge/Website-NotiGlow%20Pages-4F46E5?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Visit NotiGlow Website" height="36" />
-    </a>
-  </p>
+  
+  <p align="center">
+    <a href="https://apps.microsoft.com/detail/9P9L33HG5V64">
+    <img src="docs/images/download/download-from-ms.png" alt="Download NotiGlow from the Microsoft Store" height="56" />
+  </a>
+    <a href="https://github.com/owergungor/Notiglow/releases/latest">
+    <img src="docs/images/download/download-from-github.png" alt="Download NotiGlow from GitHub Releases" height="56" />
+  </a>
+
+
+</p>
+  
   <p>
     <a href="#preview">Preview</a> ·
     <a href="#whats-new-in-v51">What's New</a> ·
