@@ -14,7 +14,11 @@
         <!-- Custom TitleBar -->
         <Grid x:Name="AppTitleBar" Grid.Row="0" Height="40" Background="Transparent" VerticalAlignment="Top">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" Spacing="8">
-                <Image x:Name="AppTitleBarIcon" Source="ms-appx:///Assets/NotiGlowLogo.png" Width="18" Height="18" VerticalAlignment="Center"/>
+                <Image x:Name="AppTitleBarIcon" Width="18" Height="18" VerticalAlignment="Center">
+                    <Image.Source>
+                        <BitmapImage UriSource="ms-appx:///Assets/NotiGlowLogo.png" DecodePixelWidth="48" DecodePixelHeight="48" DecodePixelType="Physical"/>
+                    </Image.Source>
+                </Image>
                 <TextBlock x:Name="TxtAppTitle" Text="NotiGlow" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimary}" VerticalAlignment="Center"/>
             </StackPanel>
         </Grid>

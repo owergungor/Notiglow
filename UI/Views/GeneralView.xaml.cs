@@ -16,6 +16,8 @@ namespace NotiGlow.UI.Views
         private GlowManager? _glowManager;
         private NotificationService? _notificationService;
         private bool _isUpdatingLanguageSelection = false;
+        private SolidColorBrush? _activeStatusBrush;
+        private SolidColorBrush? _deniedStatusBrush;
 
         public GeneralView()
         {
@@ -179,18 +181,20 @@ namespace NotiGlow.UI.Views
         {
             if (status == UserNotificationListenerAccessStatus.Allowed)
             {
+                _activeStatusBrush ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 211, 102));
                 IconListenerStatus.Glyph = "\uE73E"; // Checkmark
-                IconListenerStatus.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 211, 102));
+                IconListenerStatus.Foreground = _activeStatusBrush;
                 TxtListenerStatus.Text = LocalizationService.Instance.GetString("General.ListenerActive");
-                TxtListenerStatus.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 37, 211, 102));
+                TxtListenerStatus.Foreground = _activeStatusBrush;
                 BtnFixAccess.Visibility = Visibility.Collapsed;
             }
             else
             {
+                _deniedStatusBrush ??= new SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
                 IconListenerStatus.Glyph = "\uE7BA"; // Warning
-                IconListenerStatus.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+                IconListenerStatus.Foreground = _deniedStatusBrush;
                 TxtListenerStatus.Text = LocalizationService.Instance.GetString("General.ListenerDenied");
-                TxtListenerStatus.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 239, 68, 68));
+                TxtListenerStatus.Foreground = _deniedStatusBrush;
                 BtnFixAccess.Visibility = Visibility.Visible;
             }
         }

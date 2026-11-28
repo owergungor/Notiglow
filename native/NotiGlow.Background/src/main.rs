@@ -49,6 +49,10 @@ use ipc::{default_pipe_name, run_ipc_server, ConfigSnapshot, WorkerState};
 use notifications::run_notification_service;
 
 const WM_TRAYICON: u32 = WM_APP + 1;
+const TRAY_TOOLTIP: &str = "Notiglow";
+const TRAY_MENU_OPEN_LABEL: &str = "Open Notiglow";
+const TRAY_ICON_FILE: &str = "NotiGlowTray.ico";
+const TRAY_ICON_FALLBACK_FILE: &str = "NotiGlow.ico";
 const IDM_SHOW: usize = 1001;
 const IDM_TOGGLE_NOTIF: usize = 1002;
 const IDM_TOGGLE_GAMING: usize = 1003;
@@ -189,40 +193,59 @@ fn request_clean_shutdown(source: &str) {
     }
 }
 
-unsafe fn resolve_tray_icon(cx: i32, cy: i32, ui_exe_path: Option<&str>) {
+fn collect_tray_icon_candidates(ui_exe_path: Option<&str>) -> Vec<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(ui) = ui_exe_path {
-        if let Some(d) = Path::new(ui).parent() {
-            candidates.push(d.join("Assets").join("NotiGlow.ico"));
-        }
-    }
-    if let Ok(cur) = env::current_exe() {
-        let mut anc = cur.parent();
-        for _ in 0..6 {
-            if let Some(d) = anc {
-                candidates.push(d.join("Assets").join("NotiGlow.ico"));
-                anc = d.parent();
+    for file_name in [TRAY_ICON_FILE, TRAY_ICON_FALLBACK_FILE] {
+        if let Some(ui) = ui_exe_path {
+            if let Some(d) = Path::new(ui).parent() {
+                candidates.push(d.join("Assets").join(file_name));
             }
         }
-    }
-
-    for ico in candidates {
-        if ico.exists() {
-            let ico_w = to_wide_null(&ico.to_string_lossy());
-            if let Ok(h) = LoadImageW(
-                HINSTANCE(std::ptr::null_mut()),
-                PCWSTR(ico_w.as_ptr()),
-                IMAGE_ICON,
-                cx,
-                cy,
-                LR_LOADFROMFILE,
-            ) {
-                if !h.0.is_null() {
-                    G_HICON = HICON(h.0);
-                    G_OWNED_HICON = true;
-                    return;
+        if let Ok(cur) = env::current_exe() {
+            let mut anc = cur.parent();
+            for _ in 0..8 {
+                if let Some(d) = anc {
+                    candidates.push(d.join("Assets").join(file_name));
+                    anc = d.parent();
                 }
             }
+        }
+    }
+    candidates
+}
+
+unsafe fn load_tray_icon_from_path(path: &Path, cx: i32, cy: i32) -> Option<HICON> {
+    if !path.exists() {
+        return None;
+    }
+    let ico_w = to_wide_null(&path.to_string_lossy());
+    if let Ok(h) = LoadImageW(
+        HINSTANCE(std::ptr::null_mut()),
+        PCWSTR(ico_w.as_ptr()),
+        IMAGE_ICON,
+        cx,
+        cy,
+        LR_LOADFROMFILE,
+    ) {
+        if !h.0.is_null() {
+            return Some(HICON(h.0));
+        }
+    }
+    None
+}
+
+unsafe fn resolve_tray_icon(cx: i32, cy: i32, ui_exe_path: Option<&str>) {
+    for ico in collect_tray_icon_candidates(ui_exe_path) {
+        if let Some(hicon) = load_tray_icon_from_path(&ico, cx, cy) {
+            G_HICON = hicon;
+            G_OWNED_HICON = true;
+            log_event(&format!(
+                "Loaded tray icon {} ({}x{})",
+                ico.display(),
+                cx,
+                cy
+            ));
+            return;
         }
     }
 
@@ -244,7 +267,7 @@ unsafe fn add_tray_icon() {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAYICON;
     nid.hIcon = G_HICON;
-    let tip = to_wide_null("NotiGlow");
+    let tip = to_wide_null(TRAY_TOOLTIP);
     for (i, &c) in tip.iter().take(127).enumerate() {
         nid.szTip[i] = c;
     }
@@ -287,7 +310,7 @@ unsafe extern "system" fn wnd_proc(
                     MF_STRING
                 };
                 let items = [
-                    (MF_STRING, IDM_SHOW, "Open NotiGlow"),
+                    (MF_STRING, IDM_SHOW, TRAY_MENU_OPEN_LABEL),
                     (MF_SEPARATOR, 0, ""),
                     (notif_flags, IDM_TOGGLE_NOTIF, "Notifications Enabled"),
                     (gaming_flags, IDM_TOGGLE_GAMING, "Gaming Mode"),
@@ -582,5 +605,133 @@ fn main() {
             let _ = CloseHandle(hm);
         }
         log_event("NotiGlow.Background exited cleanly");
+    }
+}
+
+#[cfg(test)]
+mod tray_tests {
+    use super::*;
+    use windows::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
+
+    #[test]
+    fn test_tray_tooltip_is_exact_notiglow() {
+        assert_eq!(TRAY_TOOLTIP, "Notiglow");
+        assert_eq!(TRAY_MENU_OPEN_LABEL, "Open Notiglow");
+        let wide = to_wide_null(TRAY_TOOLTIP);
+        assert_eq!(wide.len(), "Notiglow".len() + 1);
+        assert_eq!(wide[wide.len() - 1], 0);
+    }
+
+    #[test]
+    fn test_tray_icon_loads_16x16_and_32x32_with_alpha_and_color() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let tray_ico = manifest_dir
+            .parent()
+            .and_then(|p| p.parent())
+            .expect("repo root")
+            .join("Assets")
+            .join(TRAY_ICON_FILE);
+        assert!(
+            tray_ico.exists(),
+            "Expected tray icon asset at {}",
+            tray_ico.display()
+        );
+
+        // Verify candidate search prioritizes NotiGlowTray.ico before NotiGlow.ico
+        let fake_ui = tray_ico
+            .parent()
+            .and_then(|p| p.parent())
+            .expect("repo root")
+            .join("NotiGlow.exe");
+        let candidates = collect_tray_icon_candidates(Some(&fake_ui.to_string_lossy()));
+        let first_existing = candidates.iter().find(|p| p.exists()).expect("existing tray icon");
+        assert_eq!(
+            first_existing.file_name().and_then(|n| n.to_str()),
+            Some(TRAY_ICON_FILE)
+        );
+
+        for size in [16i32, 32i32] {
+            unsafe {
+                let hicon = load_tray_icon_from_path(&tray_ico, size, size)
+                    .expect("LoadImageW must load tray icon variant");
+                let mut info = ICONINFO::default();
+                GetIconInfo(hicon, &mut info).expect("GetIconInfo must succeed");
+                assert!(!info.hbmColor.is_invalid(), "hbmColor must be valid");
+
+                let mut bmp = BITMAP::default();
+                let copied = GetObjectW(
+                    info.hbmColor,
+                    std::mem::size_of::<BITMAP>() as i32,
+                    Some(&mut bmp as *mut BITMAP as *mut std::ffi::c_void),
+                );
+                assert!(copied > 0, "GetObjectW must populate BITMAP");
+                assert_eq!(bmp.bmWidth, size, "Expected icon width {}", size);
+                assert_eq!(bmp.bmHeight, size, "Expected icon height {}", size);
+                assert_eq!(bmp.bmBitsPixel, 32, "Expected 32-bit RGBA icon");
+
+                // Read 32-bit BGRA pixels to verify transparency & color preservation
+                let hdc = CreateCompatibleDC(None);
+                let mut bmi = BITMAPINFO {
+                    bmiHeader: BITMAPINFOHEADER {
+                        biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                        biWidth: size,
+                        biHeight: -size,
+                        biPlanes: 1,
+                        biBitCount: 32,
+                        biCompression: BI_RGB.0,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+                let mut pixels = vec![0u8; (size * size * 4) as usize];
+                let rows = GetDIBits(
+                    hdc,
+                    info.hbmColor,
+                    0,
+                    size as u32,
+                    Some(pixels.as_mut_ptr() as *mut std::ffi::c_void),
+                    &mut bmi,
+                    DIB_RGB_COLORS,
+                );
+                assert_eq!(rows, size, "GetDIBits should read all rows");
+
+                let mut has_transparent = false;
+                let mut has_colored_opaque = false;
+                for px in pixels.chunks_exact(4) {
+                    let (b, g, r, a) = (px[0], px[1], px[2], px[3]);
+                    if a == 0 {
+                        has_transparent = true;
+                    }
+                    if a > 0 && (r > 0 || g > 0 || b > 0) {
+                        has_colored_opaque = true;
+                    }
+                }
+                assert!(
+                    has_transparent,
+                    "Tray icon {}x{} should preserve transparent pixels",
+                    size,
+                    size
+                );
+                assert!(
+                    has_colored_opaque,
+                    "Tray icon {}x{} should preserve colored opaque pixels",
+                    size,
+                    size
+                );
+
+                let _ = DeleteDC(hdc);
+                if !info.hbmColor.is_invalid() {
+                    let _ = DeleteObject(info.hbmColor);
+                }
+                if !info.hbmMask.is_invalid() {
+                    let _ = DeleteObject(info.hbmMask);
+                }
+                let _ = DestroyIcon(hicon);
+            }
+        }
     }
 }
