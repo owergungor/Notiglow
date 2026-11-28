@@ -1,15 +1,11 @@
 name: Release Automation
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to build and publish'
+        description: 'Existing version tag to build and publish (e.g. v5.2)'
         required: true
-        default: 'v5.1'
         type: string
 
 permissions:
@@ -20,47 +16,114 @@ jobs:
     name: Build & Publish Release
     runs-on: windows-latest
     env:
-      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
 
     steps:
+      - name: Validate Tag & Guard Existing Release
+        id: preflight
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "$env:RELEASE_TAG".Trim()
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+(\.[0-9]+)?$') {
+            Write-Error "Invalid tag format '$tag'. Expected an existing version tag like v5.2 or v5.2.1."
+            exit 1
+          }
+
+          $repo = "${{ github.repository }}"
+          $headers = @{
+            "Authorization" = "Bearer $env:GITHUB_TOKEN"
+            "Accept" = "application/vnd.github+json"
+            "User-Agent" = "NotiGlow-Release-Automation"
+          }
+
+          # 1. Verify the tag already exists in the repository (never auto-create tags)
+          try {
+            $tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/git/ref/tags/$tag" -Headers $headers -Method Get
+            Write-Host "Verified existing tag '$tag' -> $($tagRef.object.type) $($tagRef.object.sha)."
+          } catch {
+            $statusCode = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            if ($statusCode -eq 404) {
+              Write-Error "Tag '$tag' was not found in repository '$repo'. Create and push the tag manually before running this workflow; automatic tag creation is disabled."
+            } else {
+              Write-Error "Failed to verify tag '$tag' in '$repo' (HTTP $statusCode): $($_.Exception.Message)"
+            }
+            exit 1
+          }
+
+          # 2. Check if a GitHub Release already exists for this tag
+          try {
+            $existing = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers -Method Get
+            $assetCount = if ($existing.assets) { $existing.assets.Count } else { 0 }
+            if ($assetCount -gt 0) {
+              Write-Host "::notice::GitHub Release '$tag' already exists with $assetCount asset(s). Skipping build and publish to protect existing verified release assets."
+              "skip_publish=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              exit 0
+            }
+
+            Write-Host "Found existing release for '$tag' with no assets (ID: $($existing.id)). Preserving release body."
+            if ($existing.body) {
+              $bodyFile = Join-Path $env:RUNNER_TEMP "release_body.md"
+              $existing.body | Out-File -FilePath $bodyFile -Encoding utf8
+              "has_existing_body=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+              "release_body_path=$bodyFile" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            }
+            "skip_publish=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } catch {
+            $statusCode = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+            if ($statusCode -eq 404) {
+              Write-Host "No existing release found for '$tag'; a new release will be created after build."
+              "skip_publish=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            } else {
+              Write-Error "Failed to inspect existing release metadata for '$tag' (HTTP $statusCode): $($_.Exception.Message)"
+              exit 1
+            }
+          }
+
       - name: Checkout repository
+        if: steps.preflight.outputs.skip_publish != 'true'
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Setup Rust Toolchain
+        if: steps.preflight.outputs.skip_publish != 'true'
         uses: dtolnay/rust-toolchain@stable
 
       - name: Run Rust Worker Tests
+        if: steps.preflight.outputs.skip_publish != 'true'
         run: cargo test --manifest-path native/NotiGlow.Background/Cargo.toml
 
       - name: Build Rust Background Worker (Release)
+        if: steps.preflight.outputs.skip_publish != 'true'
         run: cargo build --release --manifest-path native/NotiGlow.Background/Cargo.toml
 
       - name: Setup .NET
+        if: steps.preflight.outputs.skip_publish != 'true'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
 
       - name: Restore dependencies
+        if: steps.preflight.outputs.skip_publish != 'true'
         run: |
           dotnet restore NotiGlow.csproj
           dotnet restore NotiGlow.Tests/NotiGlow.Tests.csproj
 
       - name: Run Unit Tests
+        if: steps.preflight.outputs.skip_publish != 'true'
         run: dotnet test NotiGlow.Tests/NotiGlow.Tests.csproj -c Release --no-restore
 
       - name: Publish NotiGlow (win-x64 Self-Contained)
+        if: steps.preflight.outputs.skip_publish != 'true'
         run: dotnet publish NotiGlow.csproj -c Release -r win-x64 --self-contained true
 
-      - name: Validate Tag Format & Publish Output
+      - name: Validate Publish Output
+        if: steps.preflight.outputs.skip_publish != 'true'
         shell: pwsh
         run: |
-          $tag = "$env:RELEASE_TAG"
-          if ($tag -notmatch '^v[0-9]+\.[0-9]+$') {
-            Write-Error "Invalid tag format '$tag'. Expected version tag like v5.1."
-            exit 1
-          }
+          $tag = "$env:RELEASE_TAG".Trim()
           $publishDir = "bin/Release/net9.0-windows10.0.19041.0/win-x64/publish"
           $publishExe = "$publishDir/NotiGlow.exe"
           $publishWorker = "$publishDir/NotiGlow_Background.exe"
@@ -75,6 +138,7 @@ jobs:
           Write-Host "Tag $tag validated and publish output (UI + Rust worker) confirmed."
 
       - name: Compile Inno Setup Installer
+        if: steps.preflight.outputs.skip_publish != 'true'
         shell: pwsh
         run: |
           $isccPath = & where.exe iscc 2>$null
@@ -89,9 +153,10 @@ jobs:
           }
 
       - name: Create Release Archive & Checksum
+        if: steps.preflight.outputs.skip_publish != 'true'
         shell: pwsh
         run: |
-          $tag = "$env:RELEASE_TAG"
+          $tag = "$env:RELEASE_TAG".Trim()
           $cleanVersion = $tag.TrimStart('v')
           $zipName = "NotiGlow_${cleanVersion}_win-x64.zip"
           $publishDir = "bin/Release/net9.0-windows10.0.19041.0/win-x64/publish"
@@ -123,35 +188,15 @@ jobs:
           $shaLines | Out-File -FilePath "release/SHA256.txt" -Encoding utf8
           Write-Host "Created release checksums in release/SHA256.txt"
 
-      - name: Check Existing Release Metadata
-        shell: pwsh
-        run: |
-          $tag = "$env:RELEASE_TAG"
-          $repo = "${{ github.repository }}"
-          $token = "${{ secrets.GITHUB_TOKEN }}"
-          $headers = @{
-            "Authorization" = "token $token"
-            "Accept" = "application/vnd.github.v3+json"
-            "User-Agent" = "NotiGlow-Release-Automation"
-          }
-          try {
-            $existing = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers -Method Get
-            Write-Host "Found existing release for $tag (ID: $($existing.id)). Preserving release body."
-            if ($existing.body) {
-              $existing.body | Out-File -FilePath "release_body.md" -Encoding utf8
-              "HAS_EXISTING_BODY=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-            }
-          } catch {
-            Write-Host "No existing release found for $tag; release notes will be generated automatically."
-          }
-
       - name: Create or Update GitHub Release
+        if: steps.preflight.outputs.skip_publish != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: NotiGlow ${{ env.RELEASE_TAG }}
-          body_path: ${{ env.HAS_EXISTING_BODY == 'true' && 'release_body.md' || '' }}
-          generate_release_notes: ${{ env.HAS_EXISTING_BODY != 'true' }}
+          body_path: ${{ steps.preflight.outputs.has_existing_body == 'true' && steps.preflight.outputs.release_body_path || '' }}
+          generate_release_notes: ${{ steps.preflight.outputs.has_existing_body != 'true' }}
+          overwrite_files: false
           files: |
             release/NotiGlow_*_win-x64.zip
             release/NotiGlow-Setup-v*.exe
