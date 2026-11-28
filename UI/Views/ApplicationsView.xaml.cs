@@ -55,8 +55,12 @@ namespace NotiGlow.UI.Views
 
         private ProfileEditorControl EnsureEditorLoaded()
         {
-            if (PnlEditProfile == null)
+            if (PnlEditProfile == null || PnlEditProfile.Parent == null)
             {
+                if (PnlEditProfile != null)
+                {
+                    UnloadEditorIfLoaded();
+                }
                 FindName(nameof(PnlEditProfile));
             }
             return PnlEditProfile!;
@@ -66,12 +70,21 @@ namespace NotiGlow.UI.Views
         {
             if (PnlEditProfile != null)
             {
-                PnlEditProfile.Visibility = Visibility.Collapsed;
+                var editor = PnlEditProfile;
+                editor.Visibility = Visibility.Collapsed;
+                editor.SaveRequested -= PnlEditProfile_SaveRequested;
+                editor.CancelRequested -= PnlEditProfile_CancelRequested;
+                editor.ResetState();
                 try
                 {
-                    Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(PnlEditProfile);
+                    // Call the XAML-generated partial UnloadObject (not XamlMarkupHelper.UnloadObject directly)
+                    // so DisconnectUnloadedObject sets PnlEditProfile = null and FindName can realize it again.
+                    UnloadObject(editor);
                 }
-                catch { }
+                catch
+                {
+                    PnlEditProfile = null;
+                }
             }
         }
 

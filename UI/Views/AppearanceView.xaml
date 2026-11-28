@@ -31,8 +31,20 @@
                 </Button>
             </Grid>
 
-            <!-- Group 1: Animation Style & Timing -->
-            <TextBlock x:Name="TxtSectionAnimation" Text="Animation Style &amp; Timing" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondary}" Margin="0,8,0,8"/>
+            <!-- Hero Group 1: Accent Color (Top of Page) -->
+            <TextBlock x:Name="TxtSectionColorPreview" Text="Accent Color" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondary}" Margin="0,4,0,8"/>
+            <Border Background="{ThemeResource CardBackground}"
+                    BorderBrush="{ThemeResource BorderColor}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="20"
+                    Margin="0,0,0,22">
+                <controls:ColorPickerControl x:Name="DefaultColorPicker"
+                                             ColorChanged="DefaultColorPicker_ColorChanged"/>
+            </Border>
+
+            <!-- Group 2: Animation Style & Timing -->
+            <TextBlock x:Name="TxtSectionAnimation" Text="Animation Style &amp; Timing" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondary}" Margin="0,4,0,8"/>
             <Border Background="{ThemeResource CardBackground}" BorderBrush="{ThemeResource BorderColor}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,20">
                 <StackPanel>
                     <!-- Row 1: Default Style -->
@@ -102,7 +114,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- Group 2: Geometry & Border -->
+            <!-- Group 3: Geometry & Border -->
             <TextBlock x:Name="TxtSectionGeometry" Text="Geometry &amp; Border" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondary}" Margin="0,4,0,8"/>
             <Border Background="{ThemeResource CardBackground}" BorderBrush="{ThemeResource BorderColor}" BorderThickness="1" CornerRadius="8" Margin="0,0,0,20">
                 <StackPanel>
@@ -165,32 +177,6 @@
                     </Grid>
                 </StackPanel>
             </Border>
-
-            <!-- Group 3: Color Palette & Live Preview -->
-            <TextBlock x:Name="TxtSectionColorPreview" Text="Accent Color &amp; Live Preview" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextSecondary}" Margin="0,4,0,8"/>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="20"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- Left: Color Picker Card -->
-                <Border Grid.Column="0" Background="{ThemeResource CardBackground}" BorderBrush="{ThemeResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="18">
-                    <controls:ColorPickerControl x:Name="DefaultColorPicker" ColorChanged="DefaultColorPicker_ColorChanged"/>
-                </Border>
-
-                <!-- Right: Live Preview Card -->
-                <Border Grid.Column="2" Background="{ThemeResource CardBackground}" BorderBrush="{ThemeResource BorderColor}" BorderThickness="1" CornerRadius="8" Padding="18">
-                    <StackPanel Spacing="12">
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE7B5;" FontSize="16" Foreground="{ThemeResource TextPrimary}"/>
-                            <TextBlock x:Name="TxtLivePreview" Text="Live Preview" FontSize="14" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimary}"/>
-                        </StackPanel>
-                        <controls:EdgePreviewControl x:Name="AppearancePreview" Height="220" HorizontalAlignment="Stretch"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
