@@ -19,6 +19,8 @@ scratch/
 release/
 artifacts/
 staging/
+store-assets/
+*.mp4
 *.exe
 *.zip
 *.7z

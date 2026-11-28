@@ -314,13 +314,28 @@ namespace NotiGlow.Services
         {
             if (IsTestEnvironment) return 0;
 
+            try
+            {
+                var installedProfiles = Core.Helpers.InstalledAppScanner.Default.DetectAllInstalledApps();
+                return SyncInstalledProfiles(installedProfiles, random: null, pruneMissingFiles: true);
+            }
+            catch (Exception ex)
+            {
+                LoggerService.LogError("SyncWithInstalledApps error", ex);
+                return 0;
+            }
+        }
+
+        public int SyncInstalledProfiles(
+            IEnumerable<AppProfile> installedProfiles,
+            Random? random = null,
+            bool pruneMissingFiles = true)
+        {
             int newlyAdded = 0;
             bool modified = false;
 
             try
             {
-                var installedProfiles = Core.Helpers.InstalledAppScanner.Default.DetectAllInstalledApps();
-
                 var existingPaths = new Dictionary<string, AppProfile>(StringComparer.OrdinalIgnoreCase);
                 var existingExes = new Dictionary<string, AppProfile>(StringComparer.OrdinalIgnoreCase);
                 var existingIds = new Dictionary<string, AppProfile>(StringComparer.OrdinalIgnoreCase);
@@ -341,25 +356,28 @@ namespace NotiGlow.Services
                     if (!string.IsNullOrEmpty(cleanName)) existingNames[cleanName] = p;
                 }
 
+                var pendingNewProfiles = new List<AppProfile>();
                 foreach (var installed in installedProfiles)
                 {
-                    if (string.IsNullOrEmpty(installed.ExecutablePath) || !File.Exists(installed.ExecutablePath))
+                    if (installed == null) continue;
+                    if (pruneMissingFiles && (string.IsNullOrEmpty(installed.ExecutablePath) || !File.Exists(installed.ExecutablePath)))
                         continue;
 
-                    string normPath = NormalizePath(installed.ExecutablePath);
-                    string exeName = Path.GetFileName(normPath).ToLowerInvariant();
+                    string normPath = !string.IsNullOrEmpty(installed.ExecutablePath) ? NormalizePath(installed.ExecutablePath) : string.Empty;
+                    string exeName = !string.IsNullOrEmpty(normPath) ? Path.GetFileName(normPath).ToLowerInvariant() : string.Empty;
                     string cleanId = CleanIdentityString(installed.AppId);
                     string cleanName = CleanIdentityString(installed.Name);
 
                     AppProfile? existing = null;
-                    if (existingPaths.TryGetValue(normPath, out var matchP)) existing = matchP;
-                    else if (existingExes.TryGetValue(exeName, out var matchE)) existing = matchE;
-                    else if (existingIds.TryGetValue(cleanId, out var matchI)) existing = matchI;
-                    else if (existingNames.TryGetValue(cleanName, out var matchN)) existing = matchN;
+                    if (!string.IsNullOrEmpty(normPath) && existingPaths.TryGetValue(normPath, out var matchP)) existing = matchP;
+                    else if (!string.IsNullOrEmpty(exeName) && existingExes.TryGetValue(exeName, out var matchE)) existing = matchE;
+                    else if (!string.IsNullOrEmpty(cleanId) && existingIds.TryGetValue(cleanId, out var matchI)) existing = matchI;
+                    else if (!string.IsNullOrEmpty(cleanName) && existingNames.TryGetValue(cleanName, out var matchN)) existing = matchN;
 
                     if (existing != null)
                     {
-                        if (string.IsNullOrEmpty(existing.ExecutablePath) || !File.Exists(existing.ExecutablePath))
+                        if (!string.IsNullOrEmpty(normPath) &&
+                            (string.IsNullOrEmpty(existing.ExecutablePath) || (pruneMissingFiles && !File.Exists(existing.ExecutablePath))))
                         {
                             existing.ExecutablePath = normPath;
                             modified = true;
@@ -367,36 +385,51 @@ namespace NotiGlow.Services
                     }
                     else
                     {
-                        _profiles.Add(installed);
-                        existingPaths[normPath] = installed;
-                        existingExes[exeName] = installed;
+                        if (!string.IsNullOrEmpty(normPath))
+                        {
+                            installed.ExecutablePath = normPath;
+                            existingPaths[normPath] = installed;
+                            if (!string.IsNullOrEmpty(exeName)) existingExes[exeName] = installed;
+                        }
                         if (!string.IsNullOrEmpty(cleanId)) existingIds[cleanId] = installed;
                         if (!string.IsNullOrEmpty(cleanName)) existingNames[cleanName] = installed;
-                        newlyAdded++;
-                        modified = true;
+                        pendingNewProfiles.Add(installed);
                     }
                 }
 
-                // Prune stale non-existent apps
-                // Rule E: "Kullanıcının daha önce takip ettiği ama artık cihazda olmayan built-in app: gösterme"
-                // Rule F: "Kullanıcının elle eklediği custom app: mevcut davranışı bozma"
-                // Rule G: "Uygulama executable path'i: gerçekten mevcut olmalı"
-                for (int i = _profiles.Count - 1; i >= 0; i--)
+                if (pendingNewProfiles.Count > 0)
                 {
-                    var p = _profiles[i];
-                    if (!p.IsCustom && !Core.Helpers.AppCategoryHelper.IsGamingCategory(p.Category))
+                    // Assign balanced random GlowStyle only to genuinely new detected apps;
+                    // existing / manual profiles are never modified.
+                    Core.Helpers.GlowStyleDistributor.AssignBalancedStyles(_profiles, pendingNewProfiles, random);
+                    _profiles.AddRange(pendingNewProfiles);
+                    newlyAdded = pendingNewProfiles.Count;
+                    modified = true;
+                }
+
+                if (pruneMissingFiles)
+                {
+                    // Prune stale non-existent apps
+                    // Rule E: "Kullanıcının daha önce takip ettiği ama artık cihazda olmayan built-in app: gösterme"
+                    // Rule F: "Kullanıcının elle eklediği custom app: mevcut davranışı bozma"
+                    // Rule G: "Uygulama executable path'i: gerçekten mevcut olmalı"
+                    for (int i = _profiles.Count - 1; i >= 0; i--)
                     {
-                        if (string.IsNullOrEmpty(p.ExecutablePath) || !File.Exists(p.ExecutablePath))
+                        var p = _profiles[i];
+                        if (!p.IsCustom && !Core.Helpers.AppCategoryHelper.IsGamingCategory(p.Category))
                         {
-                            _profiles.RemoveAt(i);
-                            modified = true;
+                            if (string.IsNullOrEmpty(p.ExecutablePath) || !File.Exists(p.ExecutablePath))
+                            {
+                                _profiles.RemoveAt(i);
+                                modified = true;
+                            }
                         }
                     }
                 }
             }
             catch (Exception ex)
             {
-                LoggerService.LogError("SyncWithInstalledApps error", ex);
+                LoggerService.LogError("SyncInstalledProfiles error", ex);
             }
 
             if (modified)

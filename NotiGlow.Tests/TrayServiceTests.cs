@@ -39,12 +39,39 @@ namespace NotiGlow.Tests
 
                     isVisible = trayService.IsVisible;
                     hasIcon = trayService.CurrentIcon != null;
+                    Assert.AreEqual("Notiglow", trayService.TooltipText, "System tray tooltip must be exactly 'Notiglow'.");
+                    Assert.IsTrue(trayService.LoadedIconPath.EndsWith(TrayService.TrayIconFileName, StringComparison.OrdinalIgnoreCase),
+                        $"TrayService should load '{TrayService.TrayIconFileName}', got '{trayService.LoadedIconPath}'.");
                     Assert.IsTrue(trayService.ContextMenuForTesting.Items.Count >= 8, "Tray menu should expose the primary controls and separators.");
                     Assert.AreEqual(LocalizationService.Instance.GetString("Tray.Show"), trayService.ContextMenuForTesting.Items[0].Text);
                     Assert.AreEqual(LocalizationService.Instance.GetString(PackageService.IsPackaged ? "Advanced.UpdateInStore" : "Advanced.CheckForUpdates"), trayService.ContextMenuForTesting.Items[6].Text);
                     if (trayService.CurrentIcon != null)
                     {
                         iconWidth = trayService.CurrentIcon.Width;
+                        var expectedSize = System.Windows.Forms.SystemInformation.SmallIconSize;
+                        Assert.AreEqual(expectedSize, trayService.CurrentIcon.Size, "Tray icon should match Windows SmallIconSize.");
+                        using var bmp = trayService.CurrentIcon.ToBitmap();
+                        bool hasTransparent = false;
+                        bool hasColoredOpaque = false;
+                        for (int y = 0; y < bmp.Height; y++)
+                        {
+                            for (int x = 0; x < bmp.Width; x++)
+                            {
+                                var px = bmp.GetPixel(x, y);
+                                if (px.A == 0) hasTransparent = true;
+                                if (px.A > 0 && (px.R > 0 || px.G > 0 || px.B > 0)) hasColoredOpaque = true;
+                            }
+                        }
+                        Assert.IsTrue(hasTransparent, "Tray icon should preserve transparent pixels.");
+                        Assert.IsTrue(hasColoredOpaque, "Tray icon should preserve colored opaque pixels.");
+                    }
+
+                    // Explicitly verify 16x16 and 32x32 variants load cleanly from NotiGlowTray.ico
+                    foreach (int dim in new[] { 16, 32 })
+                    {
+                        using var sized = new System.Drawing.Icon(trayService.LoadedIconPath, new System.Drawing.Size(dim, dim));
+                        Assert.AreEqual(dim, sized.Width);
+                        Assert.AreEqual(dim, sized.Height);
                     }
                 }
                 catch (Exception ex)

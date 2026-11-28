@@ -28,8 +28,13 @@ namespace NotiGlow.Services
 
         private long _lastOpenTicks = 0;
 
+        public const string TrayTooltipText = "Notiglow";
+        public const string TrayIconFileName = "NotiGlowTray.ico";
+
         public bool IsVisible => _notifyIcon.Visible;
+        public string TooltipText => _notifyIcon.Text;
         public Icon? CurrentIcon => _notifyIcon.Icon;
+        public string LoadedIconPath { get; private set; } = string.Empty;
         internal ContextMenuStrip ContextMenuForTesting => _menu;
 
         public TrayService(SettingsService settingsService, Action openSettingsAction, Action testAnimationAction, Action exitAppAction, Action? updateAction = null)
@@ -39,8 +44,9 @@ namespace NotiGlow.Services
             _testAnimationAction = testAnimationAction;
             _exitAppAction = exitAppAction;
             _updateAction = updateAction ?? openSettingsAction;
-            _ownedTrayIcon = LoadTrayIcon();
-            _notifyIcon = new NotifyIcon { Text = LocalizationService.Instance.GetString("Tray.Tooltip"), Icon = _ownedTrayIcon };
+            _ownedTrayIcon = LoadTrayIcon(out string loadedIconPath);
+            LoadedIconPath = loadedIconPath;
+            _notifyIcon = new NotifyIcon { Text = TrayTooltipText, Icon = _ownedTrayIcon };
             BuildContextMenu();
             _notifyIcon.MouseUp += (s, e) =>
             {
@@ -66,20 +72,33 @@ namespace NotiGlow.Services
 
         public void SimulateLeftClickForTesting() => HandleTrayLeftClick();
 
-        private static Icon LoadTrayIcon()
+        private static Icon LoadTrayIcon(out string loadedPath)
         {
-            try
+            Size targetSize = SystemInformation.SmallIconSize;
+            foreach (string fileName in new[] { TrayIconFileName, "NotiGlow.ico" })
             {
-                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "NotiGlow.ico");
-                if (File.Exists(path)) return new Icon(path);
+                try
+                {
+                    string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", fileName);
+                    if (File.Exists(path))
+                    {
+                        loadedPath = path;
+                        return new Icon(path, targetSize);
+                    }
+                }
+                catch (Exception ex) { LoggerService.LogWarning($"Failed loading tray icon '{fileName}' from BaseDirectory: {ex.Message}"); }
             }
-            catch (Exception ex) { LoggerService.LogWarning($"Failed loading tray icon from BaseDirectory: {ex.Message}"); }
             try
             {
                 string? exe = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(exe) && File.Exists(exe) && Icon.ExtractAssociatedIcon(exe) is Icon icon) return icon;
+                if (!string.IsNullOrEmpty(exe) && File.Exists(exe) && Icon.ExtractAssociatedIcon(exe) is Icon icon)
+                {
+                    loadedPath = exe;
+                    return icon;
+                }
             }
             catch (Exception ex) { LoggerService.LogWarning($"Failed extracting executable icon: {ex.Message}"); }
+            loadedPath = "SystemIcons.Application";
             return SystemIcons.Application;
         }
 
@@ -122,7 +141,7 @@ namespace NotiGlow.Services
             _testItem.Text = LocalizationService.Instance.GetString("Tray.TestAnimation");
             _updateItem.Text = GetUpdateLabel();
             _exitItem.Text = LocalizationService.Instance.GetString("Tray.Exit");
-            _notifyIcon.Text = LocalizationService.Instance.GetString("Tray.Tooltip");
+            _notifyIcon.Text = TrayTooltipText;
         }
 
         private void OnSettingsChanged(object? sender, EventArgs e)

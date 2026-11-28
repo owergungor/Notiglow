@@ -2,13 +2,22 @@
 
 ## [5.1] - 2026-11-28
 - **Four-Strip Edge Border Overlay (`glow.rs`)**:
-  - Replaced the single full-screen `W × H × 4` DIBSection with 4 strictly non-overlapping edge strips (Top, Bottom, Left, Right) for `Pulse`, `Ambient`, `Sweep`, `Comet`, `RGB Spectrum`, and `ReduceMotion`, cutting full-worker `Comet` mid-animation Private Working Set from `18.95 MB` to **`5.96 MB`** (`-68.5%`) on a `2560×1600` display with bit-for-bit pixel parity.
+  - Replaced the single full-screen `W × H × 4` DIBSection with 4 strictly non-overlapping edge strips (Top, Bottom, Left, Right) for `Pulse`, `Ambient`, `Sweep`, `Comet`, `RGB Spectrum`, and `ReduceMotion`, cutting full-worker `Comet` mid-animation Private Working Set from `18.95 MB` to **`5.96–6.04 MB`** (`-68.5%`) on a `2560×1600` display with bit-for-bit pixel parity.
   - Preserved full-screen layered rendering for non-`ReduceMotion` `Ripple` so its center-expanding circular shockwave renders without clipping.
-- **IPC Batching & `.NET` Allocation Reduction**:
+- **IPC Batching, Rust Idle CPU & WinUI Memory Optimizations**:
   - Consolidated 4 Named Pipe event polls per `350 ms` tick into a single batched `POLL_EVENTS` command with adaptive idle backoff (`350 ms` → `1000 ms`) and zero-copy `JsonElement.Deserialize<T>()`, reducing `.NET` idle allocation rate by **`-83.1%`** (`229.9 KB/s` → `38.9 KB/s`) and ThreadPool work items by **`-89.0%`**.
-- **Rust Idle CPU & WinUI Startup Memory Optimization**:
-  - Added incremental WinRT notification identity extraction (skipping redundant COM queries for already-seen toast IDs) and zero-allocation game monitor polling, reducing 45s pure-idle Rust worker CPU by **`-60.2%`** (`3,062.5 ms` → `1,218.7 ms`) and idle Private Working Set to **`~2.8–3.3 MB`**.
-  - Removed duplicate WinUI `Application.Resources` localization mirroring and made legacy C# game detectors lazy, reducing UI-open Private Working Set by **`-7.72 MB`** (`56.70 MB` → `48.98 MB`).
+  - Added incremental WinRT notification identity extraction and zero-allocation game monitor polling, reducing 45s pure-idle Rust worker CPU by **`-60.2%`** (`3,062.5 ms` → `1,218.7 ms`) and idle Private Working Set to **`~2.7–3.3 MB`** when the UI is closed.
+  - Added `48×48` physical pixel decode sizing on the title bar logo (`UI/MainWindow.xaml`), `Lazy<Dictionary>` language loading (`Services/LocalizationService.cs`), cached status brushes (`UI/Views/GeneralView.xaml.cs`), and removed duplicate startup backdrop/geometry allocations (`UI/MainWindow.xaml.cs`).
+- **Applications Second-Edit Bug Fix & Balanced Random Style Distribution**:
+  - Fixed a WinUI 3 `x:Load="False"` lifecycle bug in `ApplicationsView` and `GamingView` where calling `XamlMarkupHelper.UnloadObject` directly left `PnlEditProfile` / `PnlEditGameOverride` non-null after saving or canceling, preventing subsequent profile edits from opening. Now calls XAML-generated `UnloadObject(editor)` with event detach and `ProfileEditorControl.ResetState()`.
+  - Added `GlowStyleDistributor` (`Core/Helpers/GlowStyleDistributor.cs`) to assign balanced, persistent random glow styles (`Pulse`, `Sweep`, `Ambient`, `Comet`, `Ripple`) to newly detected apps in `ProfileService.SyncInstalledProfiles(...)` without modifying existing or manually customized profiles and while preserving `ReduceMotion` downgrades.
+- **Appearance Tab Redesign & 14-Color Spectrum Palette**:
+  - Moved **Accent Color** to the top of the Appearance tab, removed the redundant Live Preview panel from `AppearanceView`, and updated localized `Appearance.ColorSection` titles across all 5 languages.
+  - Redesigned `ColorPickerControl` with a Fluent Paintbrush header icon (`&#xE771;`), single-row 14-color chromatic spectrum (`#DC2626` → `#FFFFFF`) with horizontal overflow scroll, high-contrast selection checkmarks, and preserved **RGB** and **Custom HEX** pickers.
+- **Dedicated System Tray Icon & Display Name**:
+  - Added `Assets/NotiGlowTray.ico` (`16×16` and `32×32` 32-bit RGBA variants) and standardized the system tray tooltip to **`Notiglow`** (and menu item to **`Open Notiglow`**) in both the Rust background worker and C# `TrayService` fallback.
+- **Verification**:
+  - Rust unit tests: **22 / 22 passed**; C# test suite: **433 passed, 0 failed, 1 skipped**.
 
 ## [5.0] - 2026-11-26
 - **Rust Background Worker Architecture Now Default**:

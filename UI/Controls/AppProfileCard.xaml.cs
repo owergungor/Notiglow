@@ -12,6 +12,7 @@ namespace NotiGlow.UI.Controls
 {
     public sealed partial class AppProfileCard : UserControl
     {
+        private bool _isUpdatingProfile;
         public AppProfile? Profile { get; private set; }
 
         public event EventHandler<AppProfile>? EditRequested;
@@ -54,39 +55,47 @@ namespace NotiGlow.UI.Controls
 
         public void SetProfile(AppProfile profile)
         {
-            Profile = profile;
-            DataContext = profile;
-            TxtAppName.Text = !string.IsNullOrWhiteSpace(profile.Name) ? profile.Name : profile.AppId;
-            string prioText = profile.Priority switch
+            _isUpdatingProfile = true;
+            try
             {
-                NotificationPriority.Low => LocalizationService.Instance.GetString("Applications.PriorityLowShort"),
-                NotificationPriority.High => LocalizationService.Instance.GetString("Applications.PriorityHighShort"),
-                _ => LocalizationService.Instance.GetString("Applications.PriorityNormalShort")
-            };
-            string styleKey = $"Style.{profile.Style}";
-            string styleText = LocalizationService.Instance.GetString(styleKey);
-            if (string.IsNullOrEmpty(styleText) || styleText == styleKey) styleText = profile.Style.ToString();
-            TxtDetails.Text = $"{profile.FormattedDuration.Replace(" ", string.Empty)} • {profile.FormattedIntensity} • {styleText} • {prioText}";
-            ToggleEnabled.IsOn = profile.Enabled;
+                Profile = profile;
+                DataContext = profile;
+                TxtAppName.Text = !string.IsNullOrWhiteSpace(profile.Name) ? profile.Name : profile.AppId;
+                string prioText = profile.Priority switch
+                {
+                    NotificationPriority.Low => LocalizationService.Instance.GetString("Applications.PriorityLowShort"),
+                    NotificationPriority.High => LocalizationService.Instance.GetString("Applications.PriorityHighShort"),
+                    _ => LocalizationService.Instance.GetString("Applications.PriorityNormalShort")
+                };
+                string styleKey = $"Style.{profile.Style}";
+                string styleText = LocalizationService.Instance.GetString(styleKey);
+                if (string.IsNullOrEmpty(styleText) || styleText == styleKey) styleText = profile.Style.ToString();
+                TxtDetails.Text = $"{profile.FormattedDuration.Replace(" ", string.Empty)} • {profile.FormattedIntensity} • {styleText} • {prioText}";
+                ToggleEnabled.IsOn = profile.Enabled;
 
-            if (ColorHelper.IsRgbSpectrum(profile.ColorHex))
-            {
-                ColorBadge.Background = ColorHelper.CreateRainbowLinearBrush(new Point(0, 0), new Point(1, 1));
-            }
-            else
-            {
-                Color c = ColorHelper.ParseColor(profile.ColorHex);
-                ColorBadgeBrush.Color = c;
-                ColorBadge.Background = ColorBadgeBrush;
-            }
+                if (ColorHelper.IsRgbSpectrum(profile.ColorHex))
+                {
+                    ColorBadge.Background = ColorHelper.CreateRainbowLinearBrush(new Point(0, 0), new Point(1, 1));
+                }
+                else
+                {
+                    Color c = ColorHelper.ParseColor(profile.ColorHex);
+                    ColorBadgeBrush.Color = c;
+                    ColorBadge.Background = ColorBadgeBrush;
+                }
 
-            if (string.Equals(profile.Category, "Gaming", StringComparison.OrdinalIgnoreCase))
-            {
-                FallbackAppIcon.Glyph = "\uE7FC"; // Dedicated Gamepad glyph for gaming profiles
+                if (string.Equals(profile.Category, "Gaming", StringComparison.OrdinalIgnoreCase))
+                {
+                    FallbackAppIcon.Glyph = "\uE7FC"; // Dedicated Gamepad glyph for gaming profiles
+                }
+                else
+                {
+                    FallbackAppIcon.Glyph = "\uE71D";
+                }
             }
-            else
+            finally
             {
-                FallbackAppIcon.Glyph = "\uE71D";
+                _isUpdatingProfile = false;
             }
 
             LoadAppIconAsync(profile);
@@ -139,6 +148,7 @@ namespace NotiGlow.UI.Controls
 
         private void ToggleEnabled_Toggled(object sender, RoutedEventArgs e)
         {
+            if (_isUpdatingProfile) return;
             if (Profile != null && Profile.Enabled != ToggleEnabled.IsOn)
             {
                 Profile.Enabled = ToggleEnabled.IsOn;

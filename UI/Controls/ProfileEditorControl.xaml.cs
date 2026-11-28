@@ -36,6 +36,8 @@ namespace NotiGlow.UI.Controls
         public event EventHandler<ProfileEditorSaveEventArgs>? SaveRequested;
         public event EventHandler? CancelRequested;
 
+        public AppProfile? ActiveEditingProfile => _editingProfile;
+
         public ProfileEditorControl()
         {
             this.InitializeComponent();
@@ -44,6 +46,16 @@ namespace NotiGlow.UI.Controls
                 ScrollViewerHelper.EnableReliableMouseWheel(EditorScrollViewer);
                 ScrollViewerHelper.AttachToChildComboBoxes(this);
             };
+        }
+
+        public void ResetState()
+        {
+            _isLoading = true;
+            _editingProfile = null;
+            _originalIdentifier = null;
+            _isNewProfile = false;
+            _isGameMode = false;
+            _isLoading = false;
         }
 
         public void OpenForProfile(AppProfile profile, bool isNew, bool isGameMode = false, bool customGlowEnabled = true)

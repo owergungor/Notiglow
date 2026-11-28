@@ -38,10 +38,9 @@ namespace NotiGlow.UI
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hwnd);
             _appWindow = AppWindow.GetFromWindowId(windowId);
 
-            // Set Title & Initial Geometry (~1550 x 950 physical px default)
+            // Set Title (geometry and backdrop are applied once in Initialize to avoid duplicate allocations)
             Title = "NotiGlow";
             _appWindow.Title = "NotiGlow";
-            ApplyWindowGeometry(null);
 
             // Track size and position changes for persistence
             _appWindow.Changed += (s, args) =>
@@ -52,13 +51,7 @@ namespace NotiGlow.UI
                 }
             };
 
-            // Custom TitleBar & DesktopAcrylic Backdrop (Default)
-            try
-            {
-                SystemBackdrop = new DesktopAcrylicBackdrop();
-            }
-            catch { }
-
+            // Custom TitleBar
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(AppTitleBar);
 

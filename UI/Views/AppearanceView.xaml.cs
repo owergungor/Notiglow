@@ -1,7 +1,6 @@
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using NotiGlow.Core.Helpers;
 using NotiGlow.Models;
 using NotiGlow.Services;
@@ -59,7 +58,6 @@ namespace NotiGlow.UI.Views
             TxtGlowSize.Text = LocalizationService.Instance.GetString("Appearance.GlowSize");
             TxtCornerRounding.Text = LocalizationService.Instance.GetString("Appearance.CornerRounding");
             TxtSectionColorPreview.Text = LocalizationService.Instance.GetString("Appearance.ColorSection");
-            TxtLivePreview.Text = LocalizationService.Instance.GetString("Applications.LivePreview");
         }
 
         private void RefreshStyleComboBox()
@@ -159,7 +157,7 @@ namespace NotiGlow.UI.Views
             }
 
             _isLoading = false;
-            UpdatePreview();
+            UpdateSliderLabels();
         }
 
         private void Default_Changed(object sender, object e)
@@ -183,7 +181,7 @@ namespace NotiGlow.UI.Views
             ThemeService.ApplyCornerRadius(settings.CornerRadius);
 
             ScheduleSettingsSave();
-            UpdatePreview();
+            UpdateSliderLabels();
         }
 
         private void DefaultColorPicker_ColorChanged(object? sender, string colorHex)
@@ -192,10 +190,9 @@ namespace NotiGlow.UI.Views
 
             _settingsService.Current.DefaultColorHex = colorHex;
             ScheduleSettingsSave();
-            UpdatePreview();
         }
 
-        private void UpdatePreview()
+        private void UpdateSliderLabels()
         {
             double sec = SldDefaultDuration.Value / 1000.0;
             TxtDurationVal.Text = $"{sec:0.#} s";
@@ -203,21 +200,6 @@ namespace NotiGlow.UI.Views
             TxtThicknessVal.Text = $"{Math.Round(SldDefaultThickness.Value):0} px";
             TxtGlowSizeVal.Text = $"{Math.Round(SldDefaultGlowSize.Value):0} px";
             TxtCornerRoundingVal.Text = $"{Math.Round(SldCornerRounding.Value):0} px";
-
-            GlowStyle currentStyle = GlowStyle.Pulse;
-            if (CmbDefaultStyle.SelectedItem is ComboBoxItem styleItem &&
-                Enum.TryParse<GlowStyle>(styleItem.Tag?.ToString(), true, out var style))
-            {
-                currentStyle = style;
-            }
-
-            AppearancePreview.UpdatePreview(
-                DefaultColorPicker.SelectedColorHex,
-                SldDefaultThickness.Value,
-                SldDefaultGlowSize.Value,
-                SldDefaultIntensity.Value / 100.0,
-                currentStyle,
-                SldCornerRounding.Value);
         }
 
         private void BtnTestAnimation_Click(object sender, RoutedEventArgs e)

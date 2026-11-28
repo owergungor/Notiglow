@@ -107,16 +107,16 @@ namespace NotiGlow.Services
 
             string? value = null;
 
-            if (_translations.TryGetValue(_currentLanguage, out var dict))
+            if (_translations.TryGetValue(_currentLanguage, out var lazyDict))
             {
-                dict.TryGetValue(key, out value);
+                lazyDict.Value.TryGetValue(key, out value);
             }
 
             if (string.IsNullOrEmpty(value) && !_currentLanguage.Equals(DefaultLanguage, StringComparison.OrdinalIgnoreCase))
             {
-                if (_translations.TryGetValue(DefaultLanguage, out var fallbackDict))
+                if (_translations.TryGetValue(DefaultLanguage, out var fallbackLazy))
                 {
-                    fallbackDict.TryGetValue(key, out value);
+                    fallbackLazy.Value.TryGetValue(key, out value);
                 }
             }
 
@@ -143,16 +143,16 @@ namespace NotiGlow.Services
         public IReadOnlyDictionary<string, string> GetRawDictionary(string languageCode)
         {
             string code = NormalizeLanguageCode(languageCode);
-            if (_translations.TryGetValue(code, out var dict))
+            if (_translations.TryGetValue(code, out var lazyDict))
             {
-                return dict;
+                return lazyDict.Value;
             }
-            return _translations[DefaultLanguage];
+            return _translations[DefaultLanguage].Value;
         }
 
         public IReadOnlyList<string> GetAllKeys()
         {
-            return _translations[DefaultLanguage].Keys.ToList();
+            return _translations[DefaultLanguage].Value.Keys.ToList();
         }
 
         private ResourceDictionary? _activeLocalizationDictionary;
@@ -167,7 +167,7 @@ namespace NotiGlow.Services
                     return;
 
                 var currentDict = GetRawDictionary(_currentLanguage);
-                var fallbackDict = _translations[DefaultLanguage];
+                var fallbackDict = _translations[DefaultLanguage].Value;
 
                 // Create a clean new ResourceDictionary populated with all localized strings
                 var newDict = new ResourceDictionary();
@@ -290,9 +290,9 @@ namespace NotiGlow.Services
 
         #region Translation Dictionaries
 
-        private static readonly Dictionary<string, Dictionary<string, string>> _translations = new()
+        private static readonly Dictionary<string, Lazy<Dictionary<string, string>>> _translations = new()
         {
-            ["en-US"] = new(StringComparer.Ordinal)
+            ["en-US"] = new(() => new(StringComparer.Ordinal)
             {
                 // App / Title
                 ["App.Title"] = "NotiGlow",
@@ -384,7 +384,7 @@ namespace NotiGlow.Services
                 ["Appearance.Subtitle"] = "Configure global default animation parameters and preview screen glow.",
                 ["Appearance.AnimationSection"] = "Animation Style & Timing",
                 ["Appearance.GeometrySection"] = "Geometry & Border",
-                ["Appearance.ColorSection"] = "Accent Color & Live Preview",
+                ["Appearance.ColorSection"] = "Accent Color",
                 ["Appearance.DefaultStyle"] = "Default Animation Style",
                 ["Appearance.DefaultStyleDesc"] = "Fallback motion effect for newly added app profiles.",
                 ["Appearance.DefaultDuration"] = "Default Duration",
@@ -491,7 +491,7 @@ namespace NotiGlow.Services
                 ["Applications.SortRecentlyAdded"] = "Recently added",
                 ["Applications.SortToolTip"] = "Sort tracked applications",
                 ["Advanced.UpdateInStore"] = "Update in Microsoft Store",
-                ["Tray.Show"] = "Open NotiGlow",
+                ["Tray.Show"] = "Open Notiglow",
                 ["Tray.Settings"] = "Open Settings",
                 ["Tray.EnableNotifications"] = "Enable notifications",
                 ["Tray.DisableNotifications"] = "Disable notifications",
@@ -640,7 +640,7 @@ namespace NotiGlow.Services
                 ["Tray.GlowEnabled"] = "✓ Glow Enabled",
                 ["Tray.GamingMode"] = "🎮 Gaming Mode",
                 ["Tray.TestAnimation"] = "✨ Test Animation",
-                ["Tray.Tooltip"] = "NotiGlow - Ambient Notification Utility",
+                ["Tray.Tooltip"] = "Notiglow",
 
                 // Update Dialog
                 ["UpdateDialog.Title"] = "Update Available",
@@ -686,8 +686,8 @@ namespace NotiGlow.Services
                 ["Toast.IoError"] = "I/O Error",
                 ["Toast.SuccessTitle"] = "Success",
                 ["Toast.WarningTitle"] = "Warning",
-                ["Tray.Exit"] = "Exit NotiGlow",
-                ["Tray.OpenSettings"] = "Open NotiGlow",
+                ["Tray.Exit"] = "Exit Notiglow",
+                ["Tray.OpenSettings"] = "Open Notiglow",
                 ["Common.Confirm"] = "Confirm",
                 ["Common.Apply"] = "Apply",
                 ["Common.Warning"] = "Warning",
@@ -695,9 +695,9 @@ namespace NotiGlow.Services
                 ["Common.Information"] = "Information",
                 ["Common.Info"] = "Info",
                 ["Common.Advanced"] = "Advanced",
-            },
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication),
 
-            ["es-ES"] = new(StringComparer.Ordinal)
+            ["es-ES"] = new(() => new(StringComparer.Ordinal)
             {
                 // App / Title
                 ["App.Title"] = "NotiGlow",
@@ -789,7 +789,7 @@ namespace NotiGlow.Services
                 ["Appearance.Subtitle"] = "Configure los parámetros globales de animación y previsualice el brillo.",
                 ["Appearance.AnimationSection"] = "Estilo de Animación y Tiempo",
                 ["Appearance.GeometrySection"] = "Geometría y Borde",
-                ["Appearance.ColorSection"] = "Color de Acento y Vista Previa",
+                ["Appearance.ColorSection"] = "Color de Acento",
                 ["Appearance.DefaultStyle"] = "Estilo de Animación Predeterminado",
                 ["Appearance.DefaultStyleDesc"] = "Efecto de movimiento para perfiles de aplicación nuevos.",
                 ["Appearance.DefaultDuration"] = "Duración Predeterminada",
@@ -896,7 +896,7 @@ namespace NotiGlow.Services
                 ["Applications.SortRecentlyAdded"] = "Añadidas recientemente",
                 ["Applications.SortToolTip"] = "Ordenar aplicaciones seguidas",
                 ["Advanced.UpdateInStore"] = "Actualizar en Microsoft Store",
-                ["Tray.Show"] = "Abrir NotiGlow",
+                ["Tray.Show"] = "Abrir Notiglow",
                 ["Tray.Settings"] = "Abrir configuración",
                 ["Tray.EnableNotifications"] = "Activar notificaciones",
                 ["Tray.DisableNotifications"] = "Desactivar notificaciones",
@@ -1045,7 +1045,7 @@ namespace NotiGlow.Services
                 ["Tray.GlowEnabled"] = "✓ Brillo Habilitado",
                 ["Tray.GamingMode"] = "🎮 Modo Juego",
                 ["Tray.TestAnimation"] = "✨ Probar Animación",
-                ["Tray.Tooltip"] = "NotiGlow - Utilidad de Notificación Ambiental",
+                ["Tray.Tooltip"] = "Notiglow",
 
                 // Update Dialog
                 ["UpdateDialog.Title"] = "Actualización disponible",
@@ -1091,8 +1091,8 @@ namespace NotiGlow.Services
                 ["Toast.IoError"] = "Error de E/S",
                 ["Toast.SuccessTitle"] = "Éxito",
                 ["Toast.WarningTitle"] = "Advertencia",
-                ["Tray.Exit"] = "Salir de NotiGlow",
-                ["Tray.OpenSettings"] = "Abrir NotiGlow",
+                ["Tray.Exit"] = "Salir de Notiglow",
+                ["Tray.OpenSettings"] = "Abrir Notiglow",
                 ["Common.Confirm"] = "Confirmar",
                 ["Common.Apply"] = "Aplicar",
                 ["Common.Warning"] = "Advertencia",
@@ -1100,9 +1100,9 @@ namespace NotiGlow.Services
                 ["Common.Information"] = "Información",
                 ["Common.Info"] = "Info",
                 ["Common.Advanced"] = "Avanzado",
-            },
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication),
 
-            ["fr-FR"] = new(StringComparer.Ordinal)
+            ["fr-FR"] = new(() => new(StringComparer.Ordinal)
             {
                 // App / Title
                 ["App.Title"] = "NotiGlow",
@@ -1194,7 +1194,7 @@ namespace NotiGlow.Services
                 ["Appearance.Subtitle"] = "Configurez les paramètres par défaut et visualisez l'effet lumineux.",
                 ["Appearance.AnimationSection"] = "Style d'Animation et Minutage",
                 ["Appearance.GeometrySection"] = "Géométrie et Bordure",
-                ["Appearance.ColorSection"] = "Couleur d'Accent et Aperçu en Direct",
+                ["Appearance.ColorSection"] = "Couleur d'Accent",
                 ["Appearance.DefaultStyle"] = "Style d'Animation par Défaut",
                 ["Appearance.DefaultStyleDesc"] = "Effet de mouvement appliqué aux nouveaux profils d'application.",
                 ["Appearance.DefaultDuration"] = "Durée par Défaut",
@@ -1301,7 +1301,7 @@ namespace NotiGlow.Services
                 ["Applications.SortRecentlyAdded"] = "Ajoutées récemment",
                 ["Applications.SortToolTip"] = "Trier les applications suivies",
                 ["Advanced.UpdateInStore"] = "Mettre à jour dans Microsoft Store",
-                ["Tray.Show"] = "Ouvrir NotiGlow",
+                ["Tray.Show"] = "Ouvrir Notiglow",
                 ["Tray.Settings"] = "Ouvrir les paramètres",
                 ["Tray.EnableNotifications"] = "Activer les notifications",
                 ["Tray.DisableNotifications"] = "Désactiver les notifications",
@@ -1450,7 +1450,7 @@ namespace NotiGlow.Services
                 ["Tray.GlowEnabled"] = "✓ Effet Lumineux Activé",
                 ["Tray.GamingMode"] = "🎮 Mode Jeu",
                 ["Tray.TestAnimation"] = "✨ Tester l'Animation",
-                ["Tray.Tooltip"] = "NotiGlow - Utilitaire de Notification Ambiante",
+                ["Tray.Tooltip"] = "Notiglow",
 
                 // Update Dialog
                 ["UpdateDialog.Title"] = "Mise à jour disponible",
@@ -1496,8 +1496,8 @@ namespace NotiGlow.Services
                 ["Toast.IoError"] = "Erreur d'E/S",
                 ["Toast.SuccessTitle"] = "Succès",
                 ["Toast.WarningTitle"] = "Avertissement",
-                ["Tray.Exit"] = "Quitter NotiGlow",
-                ["Tray.OpenSettings"] = "Ouvrir NotiGlow",
+                ["Tray.Exit"] = "Quitter Notiglow",
+                ["Tray.OpenSettings"] = "Ouvrir Notiglow",
                 ["Common.Confirm"] = "Confirmer",
                 ["Common.Apply"] = "Appliquer",
                 ["Common.Warning"] = "Avertissement",
@@ -1505,9 +1505,9 @@ namespace NotiGlow.Services
                 ["Common.Information"] = "Information",
                 ["Common.Info"] = "Info",
                 ["Common.Advanced"] = "Avancé",
-            },
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication),
 
-                        ["de-DE"] = new(StringComparer.Ordinal)
+            ["de-DE"] = new(() => new(StringComparer.Ordinal)
             {
                 ["App.Title"] = "NotiGlow",
                 ["App.TitleBar"] = "NotiGlow",
@@ -1588,7 +1588,7 @@ namespace NotiGlow.Services
                 ["Appearance.Subtitle"] = "Globale Standardparameter für Animationen konfigurieren und Leuchteffekt voranzeigen.",
                 ["Appearance.AnimationSection"] = "Animationsstil & Zeitsteuerung",
                 ["Appearance.GeometrySection"] = "Geometrie & Rand",
-                ["Appearance.ColorSection"] = "Akzentfarbe & Live-Vorschau",
+                ["Appearance.ColorSection"] = "Akzentfarbe",
                 ["Appearance.DefaultStyle"] = "Standard-Animationsstil",
                 ["Appearance.DefaultStyleDesc"] = "Ausweich-Bewegungseffekt für neu hinzugefügte Anwendungsprofile.",
                 ["Appearance.DefaultDuration"] = "Standarddauer",
@@ -1687,7 +1687,7 @@ namespace NotiGlow.Services
                 ["Applications.SortRecentlyAdded"] = "Zuletzt hinzugefügt",
                 ["Applications.SortToolTip"] = "Verfolgte Apps sortieren",
                 ["Advanced.UpdateInStore"] = "Im Microsoft Store aktualisieren",
-                ["Tray.Show"] = "NotiGlow öffnen",
+                ["Tray.Show"] = "Notiglow öffnen",
                 ["Tray.Settings"] = "Einstellungen öffnen",
                 ["Tray.EnableNotifications"] = "Benachrichtigungen aktivieren",
                 ["Tray.DisableNotifications"] = "Benachrichtigungen deaktivieren",
@@ -1829,7 +1829,7 @@ namespace NotiGlow.Services
                 ["Tray.GlowEnabled"] = "✓ Leuchten aktiviert",
                 ["Tray.GamingMode"] = "🎮 Spielmodus",
                 ["Tray.TestAnimation"] = "✨ Animation testen",
-                ["Tray.Tooltip"] = "NotiGlow - Ambient-Benachrichtigungs-Dienstprogramm",
+                ["Tray.Tooltip"] = "Notiglow",
 
                 // Update Dialog
                 ["UpdateDialog.Title"] = "Update verfügbar",
@@ -1875,8 +1875,8 @@ namespace NotiGlow.Services
                 ["Toast.IoError"] = "E/A-Fehler",
                 ["Toast.SuccessTitle"] = "Erfolg",
                 ["Toast.WarningTitle"] = "Warnung",
-                ["Tray.Exit"] = "NotiGlow beenden",
-                ["Tray.OpenSettings"] = "NotiGlow öffnen",
+                ["Tray.Exit"] = "Notiglow beenden",
+                ["Tray.OpenSettings"] = "Notiglow öffnen",
                 ["Common.Confirm"] = "Bestätigen",
                 ["Common.Apply"] = "Anwenden",
                 ["Common.Warning"] = "Warnung",
@@ -1884,9 +1884,9 @@ namespace NotiGlow.Services
                 ["Common.Information"] = "Information",
                 ["Common.Info"] = "Info",
                 ["Common.Advanced"] = "Erweitert",
-            },
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication),
 
-["tr-TR"] = new(StringComparer.Ordinal)
+            ["tr-TR"] = new(() => new(StringComparer.Ordinal)
             {
                 // App / Title
                 ["App.Title"] = "NotiGlow",
@@ -1978,7 +1978,7 @@ namespace NotiGlow.Services
                 ["Appearance.Subtitle"] = "Evrensel varsayılan animasyon parametrelerini yapılandırın ve ekran ışığını önizleyin.",
                 ["Appearance.AnimationSection"] = "Animasyon Stili ve Zamanlama",
                 ["Appearance.GeometrySection"] = "Geometri ve Kenarlık",
-                ["Appearance.ColorSection"] = "Vurgu Rengi ve Canlı Önizleme",
+                ["Appearance.ColorSection"] = "Vurgu Rengi",
                 ["Appearance.DefaultStyle"] = "Varsayılan Animasyon Stili",
                 ["Appearance.DefaultStyleDesc"] = "Yeni eklenen uygulama profilleri için varsayılan hareket efekti.",
                 ["Appearance.DefaultDuration"] = "Varsayılan Süre",
@@ -2085,7 +2085,7 @@ namespace NotiGlow.Services
                 ["Applications.SortRecentlyAdded"] = "Son eklenen",
                 ["Applications.SortToolTip"] = "Takip edilen uygulamaları sırala",
                 ["Advanced.UpdateInStore"] = "Microsoft Store’da güncelle",
-                ["Tray.Show"] = "NotiGlow’u Aç",
+                ["Tray.Show"] = "Notiglow’u Aç",
                 ["Tray.Settings"] = "Ayarları Aç",
                 ["Tray.EnableNotifications"] = "Bildirimleri etkinleştir",
                 ["Tray.DisableNotifications"] = "Bildirimleri devre dışı bırak",
@@ -2232,7 +2232,7 @@ namespace NotiGlow.Services
                 ["Tray.GlowEnabled"] = "✓ Kenar Işığı Açık",
                 ["Tray.GamingMode"] = "🎮 Oyun Modu",
                 ["Tray.TestAnimation"] = "✨ Animasyonu Test Et",
-                ["Tray.Tooltip"] = "NotiGlow - Ortam Bildirim Yardımcısı",
+                ["Tray.Tooltip"] = "Notiglow",
 
                 // Update Dialog
                 ["UpdateDialog.Title"] = "Güncelleme Mevcut",
@@ -2278,8 +2278,8 @@ namespace NotiGlow.Services
                 ["Toast.IoError"] = "G/Ç Hatası",
                 ["Toast.SuccessTitle"] = "Başarılı",
                 ["Toast.WarningTitle"] = "Uyarı",
-                ["Tray.Exit"] = "NotiGlow'dan Çık",
-                ["Tray.OpenSettings"] = "NotiGlow'u Aç",
+                ["Tray.Exit"] = "Notiglow'dan Çık",
+                ["Tray.OpenSettings"] = "Notiglow'u Aç",
                 ["Common.Confirm"] = "Onayla",
                 ["Common.Apply"] = "Uygula",
                 ["Common.Warning"] = "Uyarı",
@@ -2287,7 +2287,7 @@ namespace NotiGlow.Services
                 ["Common.Information"] = "Bilgi",
                 ["Common.Info"] = "Bilgi",
                 ["Common.Advanced"] = "Gelişmiş",
-            }
+            }, System.Threading.LazyThreadSafetyMode.ExecutionAndPublication)
         };
 
         #endregion

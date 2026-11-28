@@ -81,8 +81,12 @@ namespace NotiGlow.UI.Views
 
         private ProfileEditorControl EnsureEditorLoaded()
         {
-            if (PnlEditGameOverride == null)
+            if (PnlEditGameOverride == null || PnlEditGameOverride.Parent == null)
             {
+                if (PnlEditGameOverride != null)
+                {
+                    UnloadEditorIfLoaded();
+                }
                 FindName(nameof(PnlEditGameOverride));
             }
             return PnlEditGameOverride!;
@@ -92,12 +96,20 @@ namespace NotiGlow.UI.Views
         {
             if (PnlEditGameOverride != null)
             {
-                PnlEditGameOverride.Visibility = Visibility.Collapsed;
+                var editor = PnlEditGameOverride;
+                editor.Visibility = Visibility.Collapsed;
+                editor.SaveRequested -= PnlEditGameOverride_SaveRequested;
+                editor.CancelRequested -= PnlEditGameOverride_CancelRequested;
+                editor.ResetState();
                 try
                 {
-                    Microsoft.UI.Xaml.Markup.XamlMarkupHelper.UnloadObject(PnlEditGameOverride);
+                    // Call the XAML-generated partial UnloadObject so DisconnectUnloadedObject clears PnlEditGameOverride.
+                    UnloadObject(editor);
                 }
-                catch { }
+                catch
+                {
+                    PnlEditGameOverride = null;
+                }
             }
         }
 
