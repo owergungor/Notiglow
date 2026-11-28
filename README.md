@@ -76,6 +76,16 @@ Built on a **WinUI 3 + Rust hybrid architecture**, NotiGlow pairs a native Windo
 
 ## Download & Installation
 
+<p align="center">
+  <a href="https://github.com/owergungor/Notiglow/releases/latest">
+    <img src="docs/images/download/download-from-github.png" alt="Download NotiGlow from GitHub Releases" height="56" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://apps.microsoft.com/detail/9P9L33HG5V64">
+    <img src="docs/images/download/download-from-ms.png" alt="Download NotiGlow from the Microsoft Store" height="56" />
+  </a>
+</p>
+
 | Package | Architecture | Size | Notes |
 | --- | --- | ---: | --- |
 | [**NotiGlow-Setup-v5.1.exe**](https://github.com/owergungor/Notiglow/releases/download/v5.1/NotiGlow-Setup-v5.1.exe) | `x64` | `54.63 MiB` | **Recommended** Windows installer (self-contained) |
