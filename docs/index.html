@@ -1,11 +1,320 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=privacy-policy.html">
-  <title>NotiGlow</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NotiGlow v5.1 — Ambient Edge Glow Notifications for Windows 10 &amp; 11</title>
+  <meta name="description" content="Transform Windows notifications into sleek ambient screen-edge glow alerts. Built with WinUI 3 Fluent Design and a lightweight native Rust background worker." />
+  <link rel="icon" type="image/png" href="notiglow-logo-1080.png" />
+  <style>
+    :root {
+      --bg: #0a0c12;
+      --surface: #131620;
+      --surface-alt: #181c28;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f5fa;
+      --muted: #a1abc0;
+      --accent: #06b6d4;
+      --accent-2: #4f46e5;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(6, 182, 212, 0.18), transparent 60%),
+        radial-gradient(800px 480px at 85% 5%, rgba(79, 70, 229, 0.18), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(10, 12, 18, 0.78);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 68px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 18px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; transition: opacity .15s ease, transform .15s ease;
+    }
+    .pill:hover { opacity: .92; transform: translateY(-1px); }
+
+    /* Hero */
+    .hero { padding: 76px 0 48px; text-align: center; }
+    .version-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: rgba(6, 182, 212, 0.12); color: #67e8f9;
+      border: 1px solid rgba(6, 182, 212, 0.3); margin-bottom: 20px;
+    }
+    .hero h1 {
+      font-size: clamp(2.1rem, 5vw, 3.5rem); font-weight: 700; letter-spacing: -0.025em;
+      line-height: 1.12; max-width: 820px; margin: 0 auto 18px;
+    }
+    .hero p {
+      font-size: clamp(1rem, 2vw, 1.18rem); color: var(--muted);
+      max-width: 680px; margin: 0 auto 30px;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 44px; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 13px 26px; border-radius: 11px; font-weight: 600; font-size: 15px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
+      box-shadow: 0 10px 28px rgba(6, 182, 212, 0.24);
+    }
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 13px 24px; border-radius: 11px; font-weight: 600; font-size: 15px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    }
+    .btn-secondary:hover { background: var(--surface-alt); }
+    .hero-shot {
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); background: var(--surface);
+    }
+    .hero-shot img { width: 100%; height: auto; display: block; }
+
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px; margin: 48px 0 64px;
+    }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px 22px; text-align: left;
+    }
+    .stat strong { display: block; font-size: 1.55rem; color: #fff; margin-bottom: 4px; }
+    .stat span { font-size: 13.5px; color: var(--muted); }
+
+    /* Sections */
+    section { padding: 48px 0; }
+    .sec-title { font-size: 1.9rem; font-weight: 700; margin-bottom: 10px; letter-spacing: -0.015em; }
+    .sec-sub { color: var(--muted); margin-bottom: 28px; max-width: 680px; }
+
+    /* Features Grid */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px;
+    }
+    .card h3 { font-size: 1.08rem; margin-bottom: 8px; }
+    .card p { font-size: 14px; color: var(--muted); }
+
+    /* Gallery */
+    .gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .shot-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .shot-card img { width: 100%; height: auto; display: block; }
+    .shot-card figcaption { padding: 12px 16px; font-size: 13.5px; color: var(--muted); border-top: 1px solid var(--border); }
+
+    /* Download */
+    .download-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .dl-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+    }
+    .dl-card h3 { font-size: 1.05rem; margin-bottom: 4px; }
+    .dl-meta { font-size: 13px; color: var(--muted); }
+    .sha-box {
+      margin-top: 20px; background: #0d1018; border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px; font-family: Consolas, "Cascadia Code", monospace; font-size: 12.5px;
+      color: #cbd5e1; overflow-x: auto; line-height: 1.7;
+    }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 56px; padding: 32px 0 44px;
+      color: var(--muted); font-size: 13.5px;
+    }
+    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 720px) {
+      .nav-links { display: none; }
+      .hero { padding-top: 48px; }
+    }
+  </style>
 </head>
 <body>
-  <p>Redirecting to <a href="privacy-policy.html">NotiGlow Privacy Policy</a>...</p>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="notiglow-logo-1080.png" alt="NotiGlow Logo" />
+        <span>NotiGlow</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#download">Download</a>
+        <a href="privacy-policy.html">Privacy</a>
+        <a href="https://github.com/owergungor/Notiglow">GitHub</a>
+      </nav>
+      <a class="pill" href="https://github.com/owergungor/Notiglow/releases/tag/v5.1">Download v5.1</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="version-badge">NotiGlow v5.1 · WinUI 3 + Native Rust Engine</div>
+      <h1>Ambient Edge Glow for Windows Notifications</h1>
+      <p>Illuminate your screen edges when important Windows 10 &amp; 11 notifications arrive—without intrusive popups, powered by an ultra-lightweight Rust background worker.</p>
+      <div class="cta-row">
+        <a class="btn-primary" href="https://github.com/owergungor/Notiglow/releases/download/v5.1/NotiGlow-Setup-v5.1.exe">Download Installer (x64)</a>
+        <a class="btn-secondary" href="https://github.com/owergungor/Notiglow/releases/tag/v5.1">All v5.1 Downloads</a>
+        <a class="btn-secondary" href="https://github.com/owergungor/Notiglow">View on GitHub</a>
+      </div>
+      <div class="hero-shot">
+        <img src="images/v5.1/appearance.png" alt="NotiGlow v5.1 Appearance Tab with 14-Color Spectrum Palette" loading="eager" />
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="stat">
+        <strong>~2.7–3.3 MB</strong>
+        <span>Rust worker idle Private WS when UI is closed</span>
+      </div>
+      <div class="stat">
+        <strong>-68.5% Peak RAM</strong>
+        <span>Four-strip edge overlay drops Comet peak to ~6 MB</span>
+      </div>
+      <div class="stat">
+        <strong>6 Glow Modes</strong>
+        <span>Pulse, Ambient, Sweep, Comet, Ripple &amp; RGB Spectrum</span>
+      </div>
+      <div class="stat">
+        <strong>100% Local</strong>
+        <span>Zero telemetry, zero accounts, zero cloud tracking</span>
+      </div>
+    </div>
+
+    <section id="features">
+      <h2 class="sec-title">Designed for Windows 11</h2>
+      <p class="sec-sub">A native WinUI 3 Fluent Design settings app paired with a dedicated Rust background engine that runs quietly in your system tray.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>14-Color Spectrum, RGB &amp; Custom HEX</h3>
+          <p>Pick from a single-row chromatic palette, enable dynamic RGB Spectrum mode, or select any custom HEX color with instant saving.</p>
+        </div>
+        <div class="card">
+          <h3>Four-Strip Native Rust Overlay</h3>
+          <p>Edge-only animations render on four non-overlapping strips instead of a full-screen bitmap, cutting peak memory while keeping full-screen Ripple intact.</p>
+        </div>
+        <div class="card">
+          <h3>Per-App Notification Profiles</h3>
+          <p>Auto-detect installed desktop apps with balanced random style assignment, then customize color, duration, intensity, priority, and style per app.</p>
+        </div>
+        <div class="card">
+          <h3>Smart Gaming Mode</h3>
+          <p>Detects running games across Steam, Epic Games, Xbox App, Microsoft Store, and custom executables to dim, shorten, or filter alerts in-game.</p>
+        </div>
+        <div class="card">
+          <h3>Multi-Monitor &amp; DPI-Aware</h3>
+          <p>Target Active Monitor, Primary Monitor, or All Monitors with per-monitor DPI scaling and customizable screen corner rounding.</p>
+        </div>
+        <div class="card">
+          <h3>Flexible Burst &amp; Accessibility</h3>
+          <p>Choose Restart, Extend, Queue, or Ignore for rapid notifications, with OLED Mode, Reduce Motion, Dark/Light themes, and 5 UI languages.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2 class="sec-title">Real v5.1 Interface</h2>
+      <p class="sec-sub">Captured directly from NotiGlow v5.1 Release x64 on Windows.</p>
+      <div class="gallery">
+        <figure class="shot-card">
+          <img src="images/v5.1/general.png" alt="NotiGlow General Settings" loading="lazy" />
+          <figcaption><strong>General</strong> — Master activation, Windows startup, taskbar toggle, and theme mode.</figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="images/v5.1/applications.png" alt="NotiGlow Tracked Applications" loading="lazy" />
+          <figcaption><strong>Applications</strong> — Custom per-app glow profiles, scanning, and instant editing.</figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="images/v5.1/gaming.png" alt="NotiGlow Gaming Mode" loading="lazy" />
+          <figcaption><strong>Gaming</strong> — In-game behavior rules and per-game glow overrides.</figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="images/v5.1/display.png" alt="NotiGlow Display Settings" loading="lazy" />
+          <figcaption><strong>Display</strong> — Active, Primary, or All Monitors with detected display info.</figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="images/v5.1/notifications.png" alt="NotiGlow Burst Control" loading="lazy" />
+          <figcaption><strong>Notifications</strong> — Restart, Extend, Queue, or Ignore rapid alert bursts.</figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="images/v5.1/appearance.png" alt="NotiGlow Appearance Settings" loading="lazy" />
+          <figcaption><strong>Appearance</strong> — 14-color spectrum strip, RGB mode, timing, and border geometry.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="download">
+      <h2 class="sec-title">Download NotiGlow v5.1</h2>
+      <p class="sec-sub">Self-contained 64-bit Windows packages — no external .NET or Windows App SDK runtime required.</p>
+      <div class="download-grid">
+        <div class="dl-card">
+          <div>
+            <h3>Windows Installer (Recommended)</h3>
+            <p class="dl-meta">NotiGlow-Setup-v5.1.exe · x64 · 54.63 MiB<br />Preserves existing settings &amp; profiles across upgrades.</p>
+          </div>
+          <a class="pill" href="https://github.com/owergungor/Notiglow/releases/download/v5.1/NotiGlow-Setup-v5.1.exe">Download EXE</a>
+        </div>
+        <div class="dl-card">
+          <div>
+            <h3>Portable Archive</h3>
+            <p class="dl-meta">NotiGlow_5.1_win-x64.zip · x64 · 77.41 MiB<br />Extract anywhere and launch NotiGlow.exe.</p>
+          </div>
+          <a class="btn-secondary" href="https://github.com/owergungor/Notiglow/releases/download/v5.1/NotiGlow_5.1_win-x64.zip">Download ZIP</a>
+        </div>
+        <div class="dl-card">
+          <div>
+            <h3>MSIX Package</h3>
+            <p class="dl-meta">NotiGlow-v5.1-x64.msix · x64 · 79.20 MiB<br />Self-signed MSIX package for sideloading.</p>
+          </div>
+          <a class="btn-secondary" href="https://github.com/owergungor/Notiglow/releases/download/v5.1/NotiGlow-v5.1-x64.msix">Download MSIX</a>
+        </div>
+      </div>
+
+      <div class="sha-box">
+        <strong>SHA-256 Checksums (<a href="https://github.com/owergungor/Notiglow/releases/download/v5.1/SHA256.txt" style="color:#67e8f9;text-decoration:underline;">SHA256.txt</a>):</strong><br />
+        9A6335236EB9C11589F2704DDF5BE321AA54DAAEA6D86095B5BEB3C14406A57C  NotiGlow-Setup-v5.1.exe<br />
+        24775F2DBF33BB23B9F442B6802870E12414B12F707AE82BFE63162D14EAC7C3  NotiGlow_5.1_win-x64.zip<br />
+        61BC64ADC11E1D89C0F396BF9C886CCD22604AF13D8AD2CFE00AB59BFD8D2E0B  NotiGlow-v5.1-x64.msix
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>NotiGlow v5.1 · Open-source under the MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/owergungor/Notiglow/blob/main/README.md">README</a>
+        <a href="https://github.com/owergungor/Notiglow/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/owergungor/Notiglow/releases">Releases</a>
+        <a href="https://github.com/owergungor/Notiglow/issues">Support</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
